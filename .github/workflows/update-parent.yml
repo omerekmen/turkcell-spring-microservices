@@ -27,16 +27,16 @@ jobs:
           git submodule update \
             --init \
             --remote \
-            turkcell-spring-microservices
+            spring-microservices
 
       - name: Commit changes
         run: |
-          git add turkcell-spring-microservices
+          git add spring-microservices
 
           git diff --cached --quiet && exit 0
 
           git commit -m \
-            "chore: update turkcell-spring-microservices submodule"
+            "chore: update spring-microservices submodule"
 
       - name: Push changes
         run: |
