@@ -1,0 +1,41 @@
+server:
+  port: 8082
+
+spring:
+  datasource:
+    url: ${PRODUCT_DB_URL:jdbc:postgresql://localhost:5432/product_db}
+  cloud:
+    function:
+      definition: orderCreated;paymentCompleted;paymentFailed;stockReserved;stockRejected
+    stream:
+      bindings:
+        # saga (group product-service)
+        orderCreated-in-0:
+          destination: OrderCreated
+          group: product-service
+        paymentCompleted-in-0:
+          destination: PaymentCompleted
+          group: product-service
+        paymentFailed-in-0:
+          destination: PaymentFailed
+          group: product-service
+        # outbox reconciler for this service's own events (separate group)
+        stockReserved-in-0:
+          destination: StockReserved
+          group: product-outbox-reconciler
+        stockRejected-in-0:
+          destination: StockRejected
+          group: product-outbox-reconciler
+  sql:
+    init:
+      schema-locations:
+        - classpath:db/common-outbox.sql
+        - classpath:db/common-inbox.sql
+        - classpath:db/common-logs.sql
+      data-locations: classpath:db/product-data.sql
+
+turkcell:
+  outbox:
+    enabled: true
+  inbox:
+    enabled: true

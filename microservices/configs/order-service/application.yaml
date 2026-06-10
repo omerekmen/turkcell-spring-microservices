@@ -1,0 +1,41 @@
+server:
+  # 8083 is taken by Kafka Connect; order-service is reached via the gateway/Eureka, not a fixed port.
+  port: 8085
+
+spring:
+  datasource:
+    url: ${ORDER_DB_URL:jdbc:postgresql://localhost:5432/order_db}
+  cloud:
+    function:
+      definition: stockReserved;stockRejected;paymentCompleted;paymentFailed;orderPublished
+    stream:
+      bindings:
+        # saga replies -> ApplyOrderEventCommand (group order-service)
+        stockReserved-in-0:
+          destination: StockReserved
+          group: order-service
+        stockRejected-in-0:
+          destination: StockRejected
+          group: order-service
+        paymentCompleted-in-0:
+          destination: PaymentCompleted
+          group: order-service
+        paymentFailed-in-0:
+          destination: PaymentFailed
+          group: order-service
+        # outbox reconciler for this service's own events (separate group)
+        orderPublished-in-0:
+          destination: OrderCreated
+          group: order-outbox-reconciler
+  sql:
+    init:
+      schema-locations:
+        - classpath:db/common-outbox.sql
+        - classpath:db/common-inbox.sql
+        - classpath:db/common-logs.sql
+
+turkcell:
+  outbox:
+    enabled: true
+  inbox:
+    enabled: true

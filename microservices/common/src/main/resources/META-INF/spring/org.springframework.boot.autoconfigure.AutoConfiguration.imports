@@ -1,0 +1,6 @@
+com.turkcell.common.autoconfigure.MediatorAutoConfiguration
+com.turkcell.common.autoconfigure.ExceptionHandlingAutoConfiguration
+com.turkcell.common.autoconfigure.JwtSecurityAutoConfiguration
+com.turkcell.common.autoconfigure.LogPersistenceAutoConfiguration
+com.turkcell.common.autoconfigure.OutboxAutoConfiguration
+com.turkcell.common.autoconfigure.InboxAutoConfiguration

@@ -1,0 +1,37 @@
+server:
+  port: 8084
+
+spring:
+  datasource:
+    url: ${PAYMENT_DB_URL:jdbc:postgresql://localhost:5432/payment_db}
+  cloud:
+    function:
+      definition: stockReserved;paymentCompleted;paymentFailed
+    stream:
+      bindings:
+        # saga (group payment-service)
+        stockReserved-in-0:
+          destination: StockReserved
+          group: payment-service
+        # outbox reconciler for this service's own events (separate group)
+        paymentCompleted-in-0:
+          destination: PaymentCompleted
+          group: payment-outbox-reconciler
+        paymentFailed-in-0:
+          destination: PaymentFailed
+          group: payment-outbox-reconciler
+  sql:
+    init:
+      schema-locations:
+        - classpath:db/common-outbox.sql
+        - classpath:db/common-inbox.sql
+        - classpath:db/common-logs.sql
+
+turkcell:
+  outbox:
+    enabled: true
+  inbox:
+    enabled: true
+  logging:
+    http:
+      enabled: true

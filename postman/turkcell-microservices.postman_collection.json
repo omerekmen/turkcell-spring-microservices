@@ -1,0 +1,165 @@
+{
+  "info": {
+    "name": "Turkcell Microservices",
+    "description": "Order saga (Debezium + Kafka outbox) across order/product/payment services.\n\nAll application calls go through the API Gateway (default http://localhost:8090):\n  /api/orders/**   -> order-service\n  /api/products/** -> product-service\n  /api/payments/** -> payment-service\n\nTypical happy-path flow:\n1. GET Products to pick seeded product ids (e.g. Laptop, Phone).\n2. POST Create Order -> order is PENDING, OrderCreated written to outbox.\n3. Debezium publishes OrderCreated -> product-service reserves stock -> StockReserved\n   -> payment-service charges (~75% success) -> PaymentCompleted/PaymentFailed.\n4. GET Order -> status becomes CONFIRMED (success) or CANCELLED (stock/payment failure).\n\nTry the Cookbook product (0 stock) to see the StockRejected -> CANCELLED path.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "List products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{gatewayUrl}}/api/products", "host": ["{{gatewayUrl}}"], "path": ["api", "products"] },
+            "description": "Lists seeded products with available/reserved stock."
+          }
+        },
+        {
+          "name": "Get product by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/products/{{productId}}",
+              "host": ["{{gatewayUrl}}"],
+              "path": ["api", "products", "{{productId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "Create order (happy path)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json && json.data && json.data.id) {",
+                  "  pm.collectionVariables.set('orderId', json.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"customer-1\",\n  \"items\": [\n    {\n      \"productId\": \"a0000000-0000-0000-0000-000000000001\",\n      \"productName\": \"Laptop\",\n      \"quantity\": 1,\n      \"unitPrice\": 1500.00\n    },\n    {\n      \"productId\": \"a0000000-0000-0000-0000-000000000002\",\n      \"productName\": \"Phone\",\n      \"quantity\": 2,\n      \"unitPrice\": 800.00\n    }\n  ]\n}"
+            },
+            "url": { "raw": "{{gatewayUrl}}/api/orders", "host": ["{{gatewayUrl}}"], "path": ["api", "orders"] },
+            "description": "Creates a PENDING order; the saga then resolves it to CONFIRMED/CANCELLED. The created order id is saved into the {{orderId}} variable."
+          }
+        },
+        {
+          "name": "Create order (out of stock -> CANCELLED)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"customer-1\",\n  \"items\": [\n    {\n      \"productId\": \"a0000000-0000-0000-0000-000000000005\",\n      \"productName\": \"Cookbook\",\n      \"quantity\": 1,\n      \"unitPrice\": 40.00\n    }\n  ]\n}"
+            },
+            "url": { "raw": "{{gatewayUrl}}/api/orders", "host": ["{{gatewayUrl}}"], "path": ["api", "orders"] },
+            "description": "Cookbook has 0 stock, so product-service emits StockRejected and the order is CANCELLED."
+          }
+        },
+        {
+          "name": "Get order by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/orders/{{orderId}}",
+              "host": ["{{gatewayUrl}}"],
+              "path": ["api", "orders", "{{orderId}}"]
+            },
+            "description": "Poll this after creating an order to watch status move PENDING -> STOCK_RESERVED -> CONFIRMED/CANCELLED."
+          }
+        },
+        {
+          "name": "List orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{gatewayUrl}}/api/orders", "host": ["{{gatewayUrl}}"], "path": ["api", "orders"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payments",
+      "item": [
+        {
+          "name": "Simulate payment (~75% success)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\",\n  \"amount\": 100.00\n}"
+            },
+            "url": { "raw": "{{gatewayUrl}}/api/payments", "host": ["{{gatewayUrl}}"], "path": ["api", "payments"] },
+            "description": "Standalone payment simulation. Returns SUCCESS ~75% of the time. Does not drive the saga (the saga charges automatically after StockReserved)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Infrastructure",
+      "item": [
+        {
+          "name": "Eureka registry",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{eurekaUrl}}/eureka/apps", "host": ["{{eurekaUrl}}"], "path": ["eureka", "apps"] }
+          }
+        },
+        {
+          "name": "Config server - order-service/dev",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{configUrl}}/order-service/dev",
+              "host": ["{{configUrl}}"],
+              "path": ["order-service", "dev"]
+            }
+          }
+        },
+        {
+          "name": "Debezium connectors status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{connectUrl}}/connectors?expand=status",
+              "host": ["{{connectUrl}}"],
+              "path": ["connectors"],
+              "query": [{ "key": "expand", "value": "status" }]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "gatewayUrl", "value": "http://localhost:8090" },
+    { "key": "eurekaUrl", "value": "http://localhost:8761" },
+    { "key": "configUrl", "value": "http://localhost:8888" },
+    { "key": "connectUrl", "value": "http://localhost:8083" },
+    { "key": "productId", "value": "a0000000-0000-0000-0000-000000000001" },
+    { "key": "orderId", "value": "" }
+  ]
+}

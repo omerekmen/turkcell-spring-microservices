@@ -1,0 +1,56 @@
+# Shared configuration served by config-server to every service that imports it.
+# Service-specific values (ports, stream bindings, opt-in module toggles) live in
+# microservices/configs/<service>/application.yaml.
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+    # Unique per instance so multiple copies of the same service (load-balancing demo) register distinctly.
+    instance-id: ${spring.application.name}:${random.uuid}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/turkcell}
+    username: ${SPRING_DATASOURCE_USERNAME:turkcell-admin}
+    password: ${SPRING_DATASOURCE_PASSWORD:trkcll-pass}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    # Run schema.sql/data.sql AFTER Hibernate has created the entity tables, so the
+    # outbox table (from common) and mock data seed cleanly on top of the JPA schema.
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always
+  # Spring Cloud Stream (binder-agnostic). Consumers are functional Consumer<String> beans bound to
+  # destinations per service. Swapping to RabbitMQ/NATS = change the binder dependency + this block,
+  # not the consumer code. Events are PUBLISHED via the outbox + Debezium, not via stream producers.
+  cloud:
+    stream:
+      default:
+        consumer:
+          use-native-decoding: true
+      kafka:
+        binder:
+          brokers: ${KAFKA_BOOTSTRAP:localhost:9092}
+          configuration:
+            key.deserializer: org.apache.kafka.common.serialization.StringDeserializer
+            value.deserializer: org.apache.kafka.common.serialization.StringDeserializer
+        default:
+          consumer:
+            start-offset: earliest

@@ -1,0 +1,46 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+
+---
+# Default (git) backend. Serves config from the project's own repository.
+# Files: microservices/configs/application.yaml (shared) + microservices/configs/{service}/application.yaml
+spring:
+  config:
+    activate:
+      on-profile: "!native"
+  cloud:
+    config:
+      server:
+        git:
+          uri: ${CONFIG_GIT_URI:https://github.com/omerekmen/turkcell-spring-microservices.git}
+          default-label: ${CONFIG_GIT_LABEL:master}
+          clone-on-start: true
+          search-paths:
+            - microservices/configs
+            - microservices/configs/{application}
+
+---
+# Local fallback. Run with SPRING_PROFILES_ACTIVE=native to serve config straight from the
+# working tree before anything is pushed to the git remote.
+spring:
+  config:
+    activate:
+      on-profile: native
+  cloud:
+    config:
+      server:
+        native:
+          search-locations:
+            - file:${CONFIG_NATIVE_BASE:../configs}
+            - file:${CONFIG_NATIVE_BASE:../configs}/{application}
