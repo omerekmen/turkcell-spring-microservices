@@ -24,3 +24,22 @@ hs_err_pid*
 replay_pid*
 
 target/
+.claude/
+
+.DS_Store
+.idea/
+*.iml
+*.iws
+*.ipr
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+*.class
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.rar
