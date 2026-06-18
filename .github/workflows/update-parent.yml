@@ -29,14 +29,22 @@ jobs:
             --remote \
             spring-microservices
 
+      - name: Build commit message
+        id: msg
+        run: |
+          echo "message<<EOF" >> $GITHUB_OUTPUT
+          echo "chore: update spring-microservices submodule" >> $GITHUB_OUTPUT
+          echo "" >> $GITHUB_OUTPUT
+          echo "${{ github.event.head_commit.message }}" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
       - name: Commit changes
         run: |
           git add spring-microservices
 
           git diff --cached --quiet && exit 0
 
-          git commit -m \
-            "chore: update spring-microservices submodule"
+          git commit -m "${{ steps.msg.outputs.message }}"
 
       - name: Push changes
         run: |
